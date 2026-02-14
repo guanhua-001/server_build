@@ -1,0 +1,1588 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+/// 用户模型
+model User {
+  id          String     @id @default(uuid())
+  email       String     @unique
+  phone       String?    @unique
+  password    String
+  name        String
+  avatar      String?    @db.Text
+  bio         String?    @default("这个人很懒,啥也没写")
+  position    String?
+  userType    UserType   @default(ENTERPRISE)
+  status      UserStatus @default(BANNED)
+  lastLoginAt DateTime?
+  lastLoginIp String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  idCardFront String?    @db.Text
+  idCardBack  String?    @db.Text
+
+  companyInfo        CompanyInfo?
+  croInfo            CroInfo?
+  smoInfo            SmoInfo?
+  institutionProfile Institution?
+  posts              Post[]
+  questions          Question[]
+  comments           Comment[]
+  followers          UserFollow[] @relation("UserFollowing")
+  following          UserFollow[] @relation("UserFollowers")
+  sentMessages       Message[]    @relation("MessageSenders")
+  receivedMessages   Message[]    @relation("MessageReceivers")
+  answers            Answer[]
+  news               News[]
+
+  @@map("users")
+}
+
+/// 用户关注关系
+model UserFollow {
+  id          String   @id @default(uuid())
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+
+  follower  User @relation("UserFollowers", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("UserFollowing", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+  @@index([followingId], map: "user_follows_followingId_fkey")
+  @@map("user_follows")
+}
+
+/// 企业信息
+model CompanyInfo {
+  id                  String   @id @default(uuid())
+  userId              String   @unique
+  companyName         String
+  creditCode          String?
+  legalPerson         String?
+  registeredCapital   String?
+  establishmentDate   String?
+  businessScope       String?  @db.Text
+  registeredAddress   String?  @db.Text
+  officeAddress       String?  @db.Text
+  contactName         String?
+  contactPhone        String?
+  contactEmail        String?
+  businessLicense     String?  @db.Text
+  organizationCode    String?  @db.Text
+  taxRegistration     String?  @db.Text
+  mainBusiness        String?  @db.Text
+  productServices     String?  @db.Text
+  targetMarket        String?  @db.Text
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  authorizationLetter String?  @db.Text
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("company_info")
+}
+
+/// CRO机构信息
+model CroInfo {
+  id                  String   @id @default(uuid())
+  userId              String   @unique
+  organizationName    String
+  creditCode          String?
+  contactName         String?
+  contactPhone        String?
+  contactEmail        String?
+  businessLicense     String?  @db.Text
+  gcpProof            String?  @db.Text
+  labCert             String?  @db.Text
+  clinicalStages      String?  @db.LongText
+  therapeuticAreas    String?  @db.LongText
+  projectRecords      String?  @db.LongText
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  authorizationLetter String?  @db.Text
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("cro_info")
+}
+
+/// SMO机构信息
+model SmoInfo {
+  id                      String   @id @default(uuid())
+  userId                  String   @unique
+  organizationName        String
+  creditCode              String?
+  contactName             String?
+  contactPhone            String?
+  contactEmail            String?
+  businessLicense         String?  @db.Text
+  qualifications          String?  @db.Text
+  serviceScope            String?  @db.Text
+  serviceRegions          String?  @db.Text
+  cooperativeInstitutions String?  @db.Text
+  teamSize                String?  @db.Text
+  professionalBackground  String?  @db.Text
+  caseRecords             String?  @db.Text
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+  authorizationLetter     String?  @db.Text
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("smo_info")
+}
+
+model AdminUser {
+  id          String      @id @default(uuid())
+  username    String?     @unique
+  email       String?
+  password    String
+  name        String
+  avatar      String?
+  role        AdminRole   @default(OPERATOR)
+  roleId      String?
+  status      AdminStatus @default(ACTIVE)
+  permissions String?     @db.Text
+  lastLoginAt DateTime?
+  lastLoginIp String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  operationLogs AdminOperationLog[]
+  news          News[]
+
+  @@index([roleId])
+  @@index([username])
+  @@map("admin_users")
+}
+
+/// 管理员操作日志
+model AdminOperationLog {
+  id        String   @id @default(uuid())
+  adminId   String
+  module    String
+  action    String
+  target    String?
+  detail    String?  @db.Text
+  ip        String?
+  status    String   @default("success")
+  createdAt DateTime @default(now())
+
+  admin AdminUser @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId])
+  @@index([module])
+  @@index([createdAt])
+  @@map("admin_operation_logs")
+}
+
+/// 系统菜单模型
+model SystemMenu {
+  id        String   @id @default(uuid())
+  parentId  String?
+  name      String
+  title     String
+  path      String?
+  icon      String?
+  type      MenuType @default(MENU)
+  sortOrder Int      @default(0)
+  isVisible Boolean  @default(true)
+  isEnabled Boolean  @default(true)
+  component String?
+  remark    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  permissions SystemPermission[]
+  roleMenus   RoleMenu[]
+  parent      SystemMenu?        @relation("MenuChildren", fields: [parentId], references: [id], onDelete: SetNull)
+  children    SystemMenu[]       @relation("MenuChildren")
+
+  @@index([parentId])
+  @@index([sortOrder])
+  @@map("system_menus")
+}
+
+/// 系统权限模型
+model SystemPermission {
+  id        String         @id @default(uuid())
+  menuId    String?
+  code      String         @unique
+  name      String
+  type      PermissionType @default(CUSTOM)
+  remark    String?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  menu            SystemMenu?      @relation(fields: [menuId], references: [id], onDelete: SetNull)
+  rolePermissions RolePermission[]
+
+  @@index([menuId])
+  @@map("system_permissions")
+}
+
+/// 角色模型
+model SystemRole {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  name        String
+  description String?
+  isEnabled   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  roleMenus       RoleMenu[]
+  rolePermissions RolePermission[]
+
+  @@map("system_roles")
+}
+
+/// 角色菜单关联
+model RoleMenu {
+  id        String   @id @default(uuid())
+  roleId    String
+  menuId    String
+  createdAt DateTime @default(now())
+
+  role SystemRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  menu SystemMenu @relation(fields: [menuId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, menuId])
+  @@index([roleId])
+  @@index([menuId])
+  @@map("role_menus")
+}
+
+/// 角色权限关联
+model RolePermission {
+  id           String   @id @default(uuid())
+  roleId       String
+  permissionId String
+  createdAt    DateTime @default(now())
+
+  role       SystemRole       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission SystemPermission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@index([roleId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+/// 机构模型
+model Institution {
+  id                     String           @id @default(uuid())
+  name                   String
+  /// 绑定医疗机构账号（users.id）；仅"医疗机构用户"会写入，普通机构数据可为空
+  userId                 String?          @unique
+  user                   User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  englishName            String?
+  level                  InstitutionLevel @default(LEVEL_3A)
+  region                 String
+  city                   String?
+  icon                   String?          @default("domain")
+  logo                   String?          @db.Text
+  description            String?          @db.Text
+  tags                   String?          @db.Text
+  projectCount           Int              @default(0)
+  viewCount              Int              @default(0)
+  updateDate             DateTime?
+  alliance               String?
+  phone                  String?
+  fax                    String?
+  email                  String?
+  workTime               String?
+  address                String?
+  aliases                String?          @db.Text
+  preSurveyDays          String?
+  approvalDays           String?
+  ethicsDays             String?
+  contractDays           String?
+  geneticDays            String?
+  launchDays             String?
+  parallelProcess        Boolean          @default(false)
+  projectTypes           String?          @db.Text
+  managementScope        String?          @db.Text
+  drugFiling             String?
+  deviceFiling           String?
+  certDate               String?
+  deviceFilingDate       String?
+  ethicsMeetingSchedule  String?
+  ethicsSubmitDeadline   String?
+  ethicsFastTrack        Boolean          @default(false)
+  ethicsRecognition      Boolean          @default(false)
+  ethicsMeetingFrequency String?
+  ethicsMeetingForm      String?
+  ethicsReviewFee        String?          @db.Text
+  ethicsRelatedPolicies  String?          @db.Text
+  ethicsProcessContent   String?          @db.LongText
+  ethicsMaterialsContent String?          @db.LongText
+  ethicsPhone            String?
+  ethicsFax              String?
+  ethicsEmail            String?
+  ethicsWorkTime         String?
+  ethicsWebsite          String?          @db.Text
+  ethicsRegionCity       String?
+  ethicsDetailAddress    String?          @db.Text
+  policyContent          String?          @db.Text
+  policyFiles            String?          @db.Text
+  extra                  String?          @db.LongText
+  isPublished            Boolean          @default(true)
+  recommendHome          Boolean          @default(false)
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
+
+  types         InstitutionTypeMapping[]
+  contacts      InstitutionContact[]
+  departments   Department[]
+  announcements Announcement[]
+
+  @@index([region])
+  @@index([name])
+  @@map("institutions")
+}
+
+/// 机构类型映射（多对多）
+model InstitutionTypeMapping {
+  id            String          @id @default(uuid())
+  institutionId String
+  type          InstitutionType
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+
+  @@unique([institutionId, type])
+  @@map("institution_type_mappings")
+}
+
+/// 机构联系人
+model InstitutionContact {
+  id            String   @id @default(uuid())
+  institutionId String
+  role          String
+  name          String
+  phone         String?
+  email         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+
+  @@index([institutionId], map: "institution_contacts_institutionId_fkey")
+  @@map("institution_contacts")
+}
+
+/// 上传文件记录（用于回显原始文件名等元信息）
+model UploadedFile {
+  id           String   @id @default(uuid())
+  key          String   @unique
+  url          String   @db.LongText
+  originalName String   @db.Text
+  mimeType     String?
+  size         Int?
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("uploaded_files")
+}
+
+/// 科室专业组
+model Department {
+  id                String   @id @default(uuid())
+  institutionId     String
+  name              String
+  leader            String?
+  projectCount      Int      @default(0)
+  floorLocation     String?  @db.Text
+  projectExperience String?  @db.LongText
+  phase23Experience String?  @db.Text
+  completedProjects String?  @db.LongText
+  introduction      String?  @db.LongText
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+
+  @@index([institutionId], map: "departments_institutionId_fkey")
+  @@map("departments")
+}
+
+/// 公告模型
+model Announcement {
+  id            String   @id @default(uuid())
+  title         String
+  description   String?  @db.Text
+  content       String?  @db.Text
+  isTop         Boolean  @default(false)
+  isPublished   Boolean  @default(true)
+  publishedAt   DateTime @default(now())
+  institutionId String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  institution Institution? @relation(fields: [institutionId], references: [id], onDelete: SetNull)
+
+  @@map("announcements")
+}
+
+/// 行业资讯资讯模型
+model News {
+  id            String       @id @default(uuid())
+  title         String
+  summary       String?      @db.Text
+  content       String?      @db.LongText
+  category      NewsCategory
+  image         String?
+  isFeatured    Boolean      @default(false)
+  viewCount     Int          @default(0)
+  isPublished   Boolean      @default(true)
+  publishedAt   DateTime     @default(now())
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  authorId      String?
+  adminAuthorId String?
+
+  author      User?      @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  adminAuthor AdminUser? @relation(fields: [adminAuthorId], references: [id], onDelete: SetNull)
+
+  @@index([category])
+  @@index([isFeatured])
+  @@index([authorId])
+  @@index([adminAuthorId])
+  @@map("news")
+}
+
+/// 帖子模型
+model Post {
+  id          String       @id @default(uuid())
+  authorId    String
+  title       String
+  content     String       @db.LongText
+  category    PostCategory
+  tags        String?      @db.Text
+  likeCount   Int          @default(0)
+  viewCount   Int          @default(0)
+  isTop       Boolean      @default(false)
+  isPublished Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  author   User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments Comment[]
+
+  @@index([authorId])
+  @@index([category])
+  @@map("posts")
+}
+
+/// 评论模型
+model Comment {
+  id        String   @id @default(uuid())
+  postId    String
+  authorId  String
+  content   String   @db.Text
+  parentId  String?
+  likeCount Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  post    Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author  User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent  Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: SetNull)
+  replies Comment[] @relation("CommentReplies")
+
+  @@index([postId])
+  @@index([authorId])
+  @@index([parentId], map: "comments_parentId_fkey")
+  @@map("comments")
+}
+
+/// 评论点赞模型
+model CommentLike {
+  id        String   @id @default(uuid())
+  userId    String
+  commentId String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, commentId])
+  @@index([commentId])
+  @@map("comment_likes")
+}
+
+/// 问题模型
+model Question {
+  id          String   @id @default(uuid())
+  authorId    String
+  title       String
+  content     String   @db.LongText
+  tags        String?  @db.Text
+  viewCount   Int      @default(0)
+  answerCount Int      @default(0)
+  isResolved  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  author  User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  answers Answer[]
+
+  @@index([authorId])
+  @@map("questions")
+}
+
+/// 回答模型
+model Answer {
+  id         String   @id @default(uuid())
+  questionId String
+  authorId   String
+  content    String   @db.Text
+  likeCount  Int      @default(0)
+  isAccepted Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  author   User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([questionId])
+  @@index([authorId])
+  @@map("answers")
+}
+
+/// 服务模型
+model Service {
+  id                     String    @id @default(uuid())
+  title                  String
+  subtitle               String?
+  icon                   String?
+  description            String?   @db.Text
+  features               Json?
+  image                  String?
+  price                  Decimal?  @db.Decimal(10, 2)
+  sortOrder              Int       @default(0)
+  isActive               Boolean   @default(true)
+  introduction           String?   @db.Text
+  indications            String?   @db.VarChar(500)
+  progress               String?   @db.VarChar(100)
+  establishmentTime      DateTime?
+  trialCategory          String?   @db.VarChar(200)
+  centerCount            Int?
+  centerExpectations     String?   @db.Text
+  researcherExpectations String?   @db.Text
+  enrollmentSpeed        String?   @db.VarChar(500)
+  enrollmentProgress     String?   @db.Text
+  otherRequirements      String?   @db.Text
+  potentialAssessment    Json?
+  contactName            String    @db.VarChar(100)
+  contactPhone           String    @db.VarChar(50)
+  contactCompanyName     String    @db.VarChar(200)
+  contactEmail           String    @db.VarChar(100)
+  contactPosition        String    @db.VarChar(100)
+  attachments            Json?
+  survey                 String?   @db.VarChar(500)
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  @@map("services")
+}
+
+/// 收藏模型
+model Favorite {
+  id         String             @id @default(uuid())
+  userId     String
+  targetId   String
+  targetType FavoriteTargetType
+  createdAt  DateTime           @default(now())
+
+  @@unique([userId, targetId, targetType])
+  @@index([userId])
+  @@index([targetType])
+  @@map("favorites")
+}
+
+/// 消息模型
+model Message {
+  id         String   @id @default(uuid())
+  senderId   String
+  receiverId String
+  content    String   @db.Text
+  isRead     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  sender   User @relation("MessageSenders", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver User @relation("MessageReceivers", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@index([senderId])
+  @@index([receiverId])
+  @@map("messages")
+}
+
+/// 通知模型
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  type      NotificationType
+  title     String?
+  content   String           @db.Text
+  link      String?
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  @@index([userId])
+  @@index([type])
+  @@map("notifications")
+}
+
+/// 热门话题模型
+model HotTopic {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  count     Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("hot_topics")
+}
+
+/// 省份地区模型
+model Region {
+  id         String      @id @default(uuid())
+  /// 地区名称（允许重复：如多个“朝阳区”）
+  name       String
+  /// 行政区划编码（6位/标准编码），用于唯一标识
+  code       String      @unique
+  /// 级别：省/市/区
+  level      RegionLevel
+  /// 上级地区编码（省的 parentCode 为 null；市 parentCode=省 code；区 parentCode=市 code）
+  parentCode String?
+  sortOrder  Int         @default(0)
+  isActive   Boolean     @default(true)
+  createdAt  DateTime    @default(now())
+
+  @@index([level])
+  @@index([parentCode])
+  @@map("regions")
+}
+
+/// 会员审核记录
+model UserAudit {
+  id        String      @id @default(uuid())
+  userId    String
+  status    AuditStatus @default(PENDING)
+  reason    String?
+  auditorId String?
+  auditedAt DateTime?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@index([status])
+  @@index([userId])
+  @@map("user_audits")
+}
+
+/// 内容审核记录
+model ContentAudit {
+  id          String      @id @default(uuid())
+  contentType String
+  contentId   String
+  status      AuditStatus @default(PENDING)
+  reason      String?
+  auditorId   String?
+  auditedAt   DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([status])
+  @@index([contentType])
+  @@index([contentId])
+  @@map("content_audits")
+}
+
+/// 项目模型（含项目需求提交）
+model Project {
+  id                      String         @id @default(uuid())
+  title                   String
+  subtitle                String?
+  projectNo               String?        @unique
+  sponsorId               String?
+  type                    ProjectType    @default(DRUG)
+  phase                   TrialPhase?
+  category                TrialCategory?
+  scope                   TrialScope?
+  status                  ProjectStatus  @default(DRAFT)
+  indication              String?
+  description             String?        @db.Text
+  icon                    String?
+  features                Json?
+  image                   String?        @db.Text
+  price                   Decimal?       @db.Decimal(10, 2)
+  sortOrder               Int            @default(0)
+  isActive                Boolean        @default(false)
+  introduction            String?        @db.Text
+  indications             String?        @db.VarChar(500)
+  progress                String?        @db.VarChar(100)
+  establishmentTime       DateTime?
+  trialCategory           String?        @db.VarChar(200)
+  centerCount             Int?
+  centerExpectations      String?        @db.Text
+  researcherExpectations  String?        @db.Text
+  enrollmentSpeed         String?        @db.VarChar(500)
+  enrollmentProgress      String?        @db.Text
+  otherRequirements       String?        @db.Text
+  potentialAssessment     Json?
+  contactName             String?        @db.VarChar(100)
+  contactPhone            String?        @db.VarChar(50)
+  contactCompanyName      String?        @db.VarChar(200)
+  contactEmail            String?        @db.VarChar(100)
+  contactPosition         String?        @db.VarChar(100)
+  attachments             Json?
+  survey                  String?        @db.VarChar(500)
+  targetCount             Int?
+  currentCount            Int            @default(0)
+  startDate               DateTime?
+  endDate                 DateTime?
+  compensation            String?
+  requirements            String?        @db.Text
+  exclusions              String?        @db.Text
+  auditReason             String?        @db.Text
+  auditorId               String?
+  auditedAt               DateTime?
+  createdAt               DateTime       @default(now())
+  updatedAt               DateTime       @updatedAt
+  submitterType           String?        @db.VarChar(50)
+  drugName                String?        @db.VarChar(200)
+  drugType                String?        @db.VarChar(200)
+  mechanismOfAction       String?        @db.VarChar(500)
+  studyType               String?        @db.VarChar(500)
+  plannedSubjects         Int?
+  controlGroup            String?        @db.VarChar(500)
+  primaryEndpoint         String?        @db.Text
+  secondaryEndpoint       String?        @db.Text
+  inclusionCriteria       String?        @db.Text
+  exclusionCriteria       String?        @db.Text
+  institutionRequirements String?        @db.Text
+
+  projectClaims  ProjectClaim[]
+  dockingRecords DockingRecord[]
+
+  @@index([sponsorId])
+  @@index([status])
+  @@index([type])
+  @@index([isActive])
+  @@map("projects")
+}
+
+/// 项目认领记录
+model ProjectClaim {
+  id        String      @id @default(uuid())
+  projectId String
+  userId    String
+  status    ClaimStatus @default(PENDING)
+  message   String?     @db.Text
+  reason    String?
+  auditorId String?
+  auditedAt DateTime?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([projectId])
+  @@index([userId])
+  @@index([status])
+  @@map("project_claims")
+}
+
+/// 对接记录
+model DockingRecord {
+  id            String        @id @default(uuid())
+  projectId     String?
+  institutionId String?
+  sponsorId     String
+  researcherId  String?
+  status        DockingStatus @default(PENDING)
+  title         String
+  description   String?       @db.Text
+  contactName   String?
+  contactPhone  String?
+  contactEmail  String?
+  remark        String?       @db.Text
+  claimToken    String?       @db.VarChar(64)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  project Project?       @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  emails  DockingEmail[]
+
+  @@index([projectId])
+  @@index([institutionId])
+  @@index([sponsorId])
+  @@index([status])
+  @@index([claimToken])
+  @@map("docking_records")
+}
+
+/// 对接状态变更历史（树状结构）
+model DockingStatusHistory {
+  id              String        @id @default(uuid()) @db.VarChar(36)
+  dockingRecordId String        @db.VarChar(191)
+  parentId        String?       @db.VarChar(36)
+  status          DockingStatus
+  remark          String?       @db.Text
+  operatorId      String?       @db.VarChar(36)
+  operatorName    String?       @db.VarChar(100)
+  createdAt       DateTime      @default(now())
+
+  @@index([createdAt], map: "createdAt")
+  @@index([dockingRecordId], map: "dockingRecordId")
+  @@index([parentId], map: "parentId")
+  @@index([status], map: "status")
+  @@map("docking_status_history")
+}
+
+/// 对接邮件记录
+model DockingEmail {
+  id              String      @id @default(uuid())
+  dockingRecordId String?
+  templateType    String?
+  subject         String
+  content         String      @db.Text
+  recipients      String?     @db.Text
+  cc              String?     @db.Text
+  status          EmailStatus @default(PENDING)
+  sentAt          DateTime?
+  errorMsg        String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  dockingRecord DockingRecord? @relation(fields: [dockingRecordId], references: [id], onDelete: SetNull)
+
+  @@index([dockingRecordId])
+  @@index([status])
+  @@map("docking_emails")
+}
+
+/// 操作日志模型
+/// 记录所有 API 请求的详细信息，用于安全审计和问题排查
+model OperationLog {
+  id          String   @id @default(uuid())
+  ip          String
+  userAgent   String   @db.Text
+  userId      String?
+  method      String
+  path        String   @db.VarChar(500)
+  query       String?  @db.Text
+  params      String?  @db.Text
+  body        String?  @db.Text
+  statusCode  Int
+  duration    Int
+  requestTime DateTime
+  errorMessage String? @db.Text
+  createdAt   DateTime @default(now())
+
+  @@index([ip])
+  @@index([userId])
+  @@index([method])
+  @@index([path])
+  @@index([statusCode])
+  @@index([requestTime])
+  @@index([errorMessage(length: 255)])
+  @@map("operation_logs")
+}
+
+/// 安全事件日志
+/// 记录可疑操作和安全事件
+model SecurityLog {
+  id          String    @id @default(uuid())
+  eventType   String
+  severity    String
+  ip          String
+  userAgent   String?   @db.Text
+  userId      String?
+  path        String?
+  payload     String?   @db.Text
+  description String    @db.Text
+  handled     Boolean   @default(false)
+  handledBy   String?
+  handledAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([eventType])
+  @@index([severity])
+  @@index([ip])
+  @@index([userId])
+  @@index([handled])
+  @@index([createdAt])
+  @@map("security_logs")
+}
+
+/// 关于我们（单例：key=default）
+model SiteAbout {
+  id              String   @id @default(uuid())
+  key             String   @unique
+  heroTitle       String   @default("关于我们")
+  heroDescription String?  @db.Text
+  missionTitle    String   @default("我们的使命")
+  missionContent1 String?  @db.Text
+  missionContent2 String?  @db.Text
+  milestonesTitle String   @default("发展历程")
+  teamTitle       String   @default("核心团队")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  stats       SiteAboutStat[]
+  values      SiteAboutValue[]
+  teamMembers SiteAboutTeamMember[]
+  milestones  SiteAboutMilestone[]
+
+  @@map("site_about")
+}
+
+model SiteAboutStat {
+  id        String   @id @default(uuid())
+  aboutId   String
+  label     String
+  value     String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  about SiteAbout @relation(fields: [aboutId], references: [id], onDelete: Cascade)
+
+  @@index([aboutId])
+  @@index([sortOrder])
+  @@map("site_about_stats")
+}
+
+model SiteAboutValue {
+  id          String   @id @default(uuid())
+  aboutId     String
+  icon        String?
+  title       String
+  description String?  @db.Text
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  about SiteAbout @relation(fields: [aboutId], references: [id], onDelete: Cascade)
+
+  @@index([aboutId])
+  @@index([sortOrder])
+  @@map("site_about_values")
+}
+
+model SiteAboutTeamMember {
+  id          String   @id @default(uuid())
+  aboutId     String
+  name        String
+  role        String
+  description String?  @db.Text
+  imageUrl    String?  @db.Text
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  about SiteAbout @relation(fields: [aboutId], references: [id], onDelete: Cascade)
+
+  @@index([aboutId])
+  @@index([sortOrder])
+  @@map("site_about_team_members")
+}
+
+model SiteAboutMilestone {
+  id        String   @id @default(uuid())
+  aboutId   String
+  year      String
+  event     String   @db.Text
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  about SiteAbout @relation(fields: [aboutId], references: [id], onDelete: Cascade)
+
+  @@index([aboutId])
+  @@index([sortOrder])
+  @@map("site_about_milestones")
+}
+
+/// 联系我们（单例：key=default）
+model SiteContact {
+  id              String   @id @default(uuid())
+  key             String   @unique
+  heroTitle       String   @default("联系我们")
+  heroDescription String?  @db.Text
+  formTitle       String   @default("发送消息")
+  infoTitle       String   @default("联系方式")
+  socialTitle     String   @default("关注我们")
+  officeTitle     String   @default("办公地点")
+  mapTitle        String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  infos        SiteContactInfo[]
+  offices      SiteOffice[]
+  socialLinks  SiteSocialLink[]
+  inquiryTypes SiteInquiryType[]
+
+  @@map("site_contact")
+}
+
+model SiteContactInfo {
+  id        String   @id @default(uuid())
+  contactId String
+  icon      String?
+  title     String
+  content   String   @db.Text
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  contact SiteContact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@index([contactId])
+  @@index([sortOrder])
+  @@map("site_contact_infos")
+}
+
+model SiteOffice {
+  id        String   @id @default(uuid())
+  contactId String
+  city      String
+  address   String   @db.Text
+  type      String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  contact SiteContact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@index([contactId])
+  @@index([sortOrder])
+  @@map("site_offices")
+}
+
+model SiteSocialLink {
+  id        String   @id @default(uuid())
+  contactId String
+  platform  String
+  icon      String?
+  url       String   @db.Text
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  contact SiteContact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@index([contactId])
+  @@index([sortOrder])
+  @@map("site_social_links")
+}
+
+model SiteInquiryType {
+  id        String   @id @default(uuid())
+  contactId String
+  name      String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  contact SiteContact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@index([contactId])
+  @@index([sortOrder])
+  @@map("site_inquiry_types")
+}
+
+/// 首页配置（单例：key=default）
+model SiteHome {
+  id              String   @id @default(uuid())
+  key             String   @unique
+  siteName        String   @default("ClinicalHub") @db.VarChar(100)
+  logoUrl         String?  @db.Text
+  badge           String   @default("全国领先的临床试验服务平台")
+  titleLine1      String   @default("连接机构资源")
+  titleLine2      String   @default("推动医药创新")
+  description     String?  @db.Text
+  backgroundImage String?  @db.Text
+  hotSearchTitle  String   @default("热门搜索：")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  stats     SiteHomeStat[]
+  hotSearch SiteHomeHotSearch[]
+
+  @@map("site_home")
+}
+
+model SiteHomeStat {
+  id        String   @id @default(uuid())
+  homeId    String
+  icon      String   @default("apartment")
+  value     String
+  label     String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  home SiteHome @relation(fields: [homeId], references: [id], onDelete: Cascade)
+
+  @@index([homeId])
+  @@index([sortOrder])
+  @@map("site_home_stats")
+}
+
+model SiteHomeHotSearch {
+  id        String   @id @default(uuid())
+  homeId    String
+  label     String
+  url       String   @default("/institution")
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  home SiteHome @relation(fields: [homeId], references: [id], onDelete: Cascade)
+
+  @@index([homeId])
+  @@index([sortOrder])
+  @@map("site_home_hot_search")
+}
+
+/// 底部配置（单例：key=default）
+model SiteFooter {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  logoIcon    String?  @default("local_hospital")
+  logoText    String   @default("ClinicHub")
+  description String?  @db.Text
+  phone       String?  @db.VarChar(50)
+  address     String?  @db.Text
+  email       String?  @db.VarChar(100)
+  copyright   String?  @default("© 2025 ClinicHub Platform. All rights reserved.")
+  icpNumber   String?  @db.VarChar(100)
+  icpUrl      String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  columns SiteFooterColumn[]
+  links   SiteFooterLink[]
+
+  @@map("site_footer")
+}
+
+model SiteFooterColumn {
+  id        String   @id @default(uuid())
+  footerId  String
+  title     String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  footer SiteFooter             @relation(fields: [footerId], references: [id], onDelete: Cascade)
+  items  SiteFooterColumnItem[]
+
+  @@index([footerId])
+  @@index([sortOrder])
+  @@map("site_footer_columns")
+}
+
+model SiteFooterColumnItem {
+  id        String   @id @default(uuid())
+  columnId  String
+  label     String
+  url       String   @db.Text
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  column SiteFooterColumn @relation(fields: [columnId], references: [id], onDelete: Cascade)
+
+  @@index([columnId])
+  @@index([sortOrder])
+  @@map("site_footer_column_items")
+}
+
+model SiteFooterLink {
+  id        String   @id @default(uuid())
+  footerId  String
+  label     String
+  url       String   @db.Text
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  footer SiteFooter @relation(fields: [footerId], references: [id], onDelete: Cascade)
+
+  @@index([footerId])
+  @@index([sortOrder])
+  @@map("site_footer_links")
+}
+
+/// 服务页面配置（单例：key=default）
+model SiteService {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  content   String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("site_service")
+}
+
+/// 服务条款配置（单例：key=default）
+model SiteTerms {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  content   String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("site_terms")
+}
+
+/// 隐私政策配置（单例：key=default）
+model SitePrivacy {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  content   String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("site_privacy")
+}
+
+/// 项目页面配置（单例：key=default）
+model SiteProject {
+  id                  String   @id @default(uuid())
+  key                 String   @unique
+  title               String?  @default("临床研究项目信息平台")
+  subtitle            String?  @default("智能匹配 · 高效对接 · 全程追踪")
+  backgroundImage     String?  @db.Text
+  activeProjects      Int      @default(0)
+  preparingProjects   Int      @default(0)
+  partnerInstitutions Int      @default(0)
+  successRate         String?  @default("89%")
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@map("site_project")
+}
+
+/// SEO Meta配置（单例：key=default）
+model SiteMeta {
+  id                 String   @id @default(uuid())
+  key                String   @unique
+  title              String?  @default("临床试验全链条服务平台")
+  description        String?  @db.Text
+  keywords           String?  @db.Text
+  author             String?
+  faviconUrl         String?  @db.Text
+  ogTitle            String?  @db.Text
+  ogDescription      String?  @db.Text
+  ogImage            String?  @db.Text
+  ogType             String?  @default("website")
+  ogSiteName         String?
+  twitterCard        String?  @default("summary_large_image")
+  twitterTitle       String?  @db.Text
+  twitterDescription String?  @db.Text
+  twitterImage       String?  @db.Text
+  canonicalUrl       String?  @db.Text
+  robots             String?  @default("index,follow")
+  viewport           String?  @default("width=device-width, initial-scale=1")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@map("site_meta")
+}
+
+/// 官网“联系我们”表单提交（用于后台跟进）
+model ContactMessage {
+  id          String               @id @default(uuid())
+  name        String
+  company     String?
+  email       String
+  phone       String?
+  inquiryType String?
+  message     String               @db.Text
+  status      ContactMessageStatus @default(NEW)
+  remark      String?              @db.Text
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  @@index([email])
+  @@index([status])
+  @@index([createdAt])
+  @@map("contact_messages")
+}
+
+/// 机构搜索关键字统计
+model InstitutionSearchKeyword {
+  id        String   @id @default(uuid())
+  keyword   String   @unique @db.VarChar(200)
+  count     Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([count])
+  @@index([updatedAt])
+  @@map("institution_search_keywords")
+}
+
+/// 邮件发送记录模型
+model EmailRecord {
+  id           String      @id @default(uuid())
+  projectId    String?
+  projectTitle String?     @db.VarChar(500)
+  fromEmail    String      @db.VarChar(200)
+  fromName     String?     @db.VarChar(200)
+  toEmail      String      @db.VarChar(200)
+  toName       String?     @db.VarChar(200)
+  subject      String      @db.VarChar(500)
+  content      String      @db.Text
+  status       EmailStatus @default(PENDING)
+  errorMessage String?     @db.Text
+  sentAt       DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @default(now()) @updatedAt
+
+  @@index([projectId])
+  @@index([toEmail])
+  @@index([status])
+  @@index([createdAt])
+  @@map("email_records")
+}
+
+/// 邮件模板模型
+model EmailTemplate {
+  id          String            @id @default(uuid()) @db.VarChar(36)
+  name        String            @db.VarChar(255)
+  type        EmailTemplateType @default(CUSTOM)
+  subject     String            @db.VarChar(500)
+  content     String            @db.LongText
+  jsonContent String?           @db.LongText
+  description String?           @db.Text
+  isDefault   Boolean           @default(false)
+  variables   String?           @db.Text
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @default(now()) @updatedAt
+  createdBy   String?           @db.VarChar(36)
+  updatedBy   String?           @db.VarChar(36)
+
+  @@index([isDefault], map: "idx_isDefault")
+  @@index([type], map: "idx_type")
+  @@map("email_templates")
+}
+
+/// 用户类型枚举
+enum UserType {
+  MEDICAL_INSTITUTION
+  ENTERPRISE
+  CRO
+  SMO
+  SINGLE
+}
+
+/// 管理员角色枚举
+enum AdminRole {
+  SUPER_ADMIN
+  OPERATOR
+  CONTENT_OPERATOR
+  ANALYST
+}
+
+/// 管理员状态枚举
+enum AdminStatus {
+  ACTIVE
+  INACTIVE
+}
+
+/// 用户状态枚举
+enum UserStatus {
+  ACTIVE // 正常
+  INACTIVE // 禁用
+  BANNED // 封禁
+}
+
+/// 菜单类型枚举
+enum MenuType {
+  DIRECTORY
+  MENU
+  BUTTON
+}
+
+/// 权限类型枚举
+enum PermissionType {
+  CREATE
+  READ
+  UPDATE
+  DELETE
+  EXPORT
+  IMPORT
+  AUDIT
+  CUSTOM
+}
+
+/// 机构等级枚举
+enum InstitutionLevel {
+  LEVEL_3A
+  LEVEL_3B
+  LEVEL_2A
+  LEVEL_2B
+  OTHER
+}
+
+/// 机构类型枚举
+enum InstitutionType {
+  DRUG_CERTIFIED
+  DRUG_FILED
+  DEVICE_FILED
+  PHASE1_BE
+  STEM_CELL
+}
+
+/// 行业资讯分类枚举
+enum NewsCategory {
+  POLICY
+  REPORT
+  INNOVATION
+  GUIDE
+  STATISTICS
+  EXPERIENCE
+}
+
+/// 帖子分类枚举
+enum PostCategory {
+  TECH_DISCUSSION
+  EXPERIENCE
+  RESOURCE
+  QA
+  INDUSTRY
+}
+
+/// 收藏目标类型枚举
+enum FavoriteTargetType {
+  INSTITUTION
+  POST
+  QUESTION
+  ARTICLE
+  NEWS
+  PROJECT
+}
+
+/// 通知类型枚举
+enum NotificationType {
+  SYSTEM
+  COMMENT
+  LIKE
+  FOLLOW
+  ANSWER
+  MENTION
+}
+
+/// 试验分类枚举
+enum TrialCategory {
+  SAFETY
+  EFFICACY
+  SAFETY_EFFICACY
+  BE_BA
+  PK_PD
+  OTHER
+}
+
+/// 试验范围枚举
+enum TrialScope {
+  DOMESTIC
+  INTERNATIONAL
+  NK
+}
+
+/// 试验分期枚举
+enum TrialPhase {
+  PHASE_1
+  PHASE_2
+  PHASE_3
+  PHASE_4
+  OTHER
+}
+
+/// 地区级别枚举
+enum RegionLevel {
+  PROVINCE
+  CITY
+  DISTRICT
+}
+
+/// 审核状态枚举
+enum AuditStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// 项目状态枚举
+enum ProjectStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+  PUBLISHED
+  CLOSED
+}
+
+/// 项目类型枚举
+enum ProjectType {
+  DRUG
+  DEVICE
+  OTHER
+}
+
+/// 项目认领状态枚举
+enum ClaimStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+/// 对接状态枚举
+enum DockingStatus {
+  PENDING
+  CONTACTING
+  NEGOTIATING
+  CONTRACTED
+  CANCELLED
+  FAILED
+}
+
+/// 邮件状态枚举
+enum EmailStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+/// 联系表单消息状态
+enum ContactMessageStatus {
+  NEW
+  PROCESSING
+  DONE
+  SPAM
+}
+
+/// 邮件模板类型枚举
+enum EmailTemplateType {
+  PROJECT_APPLICATION
+  CLAIM_NOTIFICATION
+  PROJECT_DEMAND
+  INSTITUTION_CLAIM_TO_SPONSOR  // 机构认领推送给申办方模板（保留向后兼容）
+  SINGLE_CLAIM                  // 个人认领
+  INSTITUTION_CLAIM             // 机构认领
+  CRO_CLAIM                     // CRO认领
+  SMO_CLAIM                     // SMO认领
+  SPONSOR_CLAIM                 // 申办方认领
+  CUSTOM
+}

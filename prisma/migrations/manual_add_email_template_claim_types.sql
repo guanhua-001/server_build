@@ -1,0 +1,22 @@
+-- 添加邮件模板认领类型枚举值
+-- 为 email_templates 表的 type 字段添加新的枚举值：
+-- SINGLE_CLAIM (个人认领)
+-- INSTITUTION_CLAIM (机构认领)
+-- CRO_CLAIM (CRO认领)
+-- SMO_CLAIM (SMO认领)
+-- SPONSOR_CLAIM (申办方认领)
+
+ALTER TABLE `email_templates` 
+MODIFY COLUMN `type` ENUM(
+  'PROJECT_APPLICATION',
+  'CLAIM_NOTIFICATION',
+  'PROJECT_DEMAND',
+  'INSTITUTION_CLAIM_TO_SPONSOR',
+  'SINGLE_CLAIM',
+  'INSTITUTION_CLAIM',
+  'CRO_CLAIM',
+  'SMO_CLAIM',
+  'SPONSOR_CLAIM',
+  'CUSTOM'
+) NOT NULL DEFAULT 'CUSTOM';
+
